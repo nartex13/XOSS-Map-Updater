@@ -113,8 +113,7 @@ public class XossMapUpdater {
             List<String> cmd = perintahOsmosis(osmosisDir, writerJar, pbf, h, tagConf, tmp);
             if (DRY) { System.out.println("  [dry-run] " + String.join(" ", cmd)); continue; }
             Files.deleteIfExists(tmp);
-            Process p = new ProcessBuilder(cmd).inheritIO().start();
-            int rc = p.waitFor();
+            int rc = jalankanDenganProgress(cmd, HASIL.resolve("log-" + nama.replace(".map", "") + ".txt"));
             if (rc != 0 || !Files.exists(tmp)) { System.out.println("  [GAGAL] Osmosis keluar dengan kode " + rc); continue; }
 
             // 6. Verifikasi
@@ -135,6 +134,73 @@ public class XossMapUpdater {
         System.out.println("  Peta asli aman di: " + BASE.relativize(bdir));
     }
 
+    // ---------- Progress ----------
+    // Membaca output Osmosis, menampilkan ringkas: tahap, jumlah data, waktu berjalan.
+    // Log lengkap disimpan ke hasil\log-<nama>.txt untuk dicek kalau gagal.
+    static int jalankanDenganProgress(List<String> cmd, Path logFile) throws Exception {
+        Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
+        long mulai = System.currentTimeMillis();
+        final long[] terakhir = {mulai};
+        final String[] tahap = {"Persiapan"};
+        Thread detak = new Thread(() -> {
+            try {
+                while (p.isAlive()) {
+                    Thread.sleep(5000);
+                    if (System.currentTimeMillis() - terakhir[0] >= 60000) {
+                        cetak(mulai, tahap[0] + " - masih bekerja, mohon tunggu...");
+                        terakhir[0] = System.currentTimeMillis();
+                    }
+                }
+            } catch (InterruptedException ignored) { }
+        });
+        detak.setDaemon(true); detak.start();
+        System.out.println("  Tahap: 1/4 baca titik -> 2/4 baca garis -> 3/4 baca relasi -> 4/4 tulis peta");
+        System.out.println("  Total biasanya 20-60 menit. Jangan tutup jendela ini.");
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8));
+             PrintWriter log = new PrintWriter(Files.newBufferedWriter(logFile, StandardCharsets.UTF_8))) {
+            String line; boolean sudahBaca = false;
+            while ((line = r.readLine()) != null) {
+                log.println(line); log.flush();
+                String msg = line.startsWith("INFO: ") ? line.substring(6) : line;
+                if (line.startsWith("SLF4J")) continue;
+                boolean selesaiBaca = msg.toLowerCase().contains("complete");
+                if (msg.startsWith("Processing ") && !selesaiBaca) {
+                    String jenis = msg.contains("Relation") ? "3/4 baca relasi" : msg.contains("Way") ? "2/4 baca garis (jalan, sungai, area)"
+                            : msg.contains("Node") ? "1/4 baca titik" : "Baca data";
+                    tahap[0] = jenis; sudahBaca = true;
+                    String info = "";
+                    java.util.regex.Matcher t = java.util.regex.Pattern.compile("(\\d+) entities processed").matcher(msg);
+                    java.util.regex.Matcher v = java.util.regex.Pattern.compile("([0-9]+)(?:\\.[0-9]+)? entities/second").matcher(msg);
+                    if (t.find()) info = " | " + angka(Long.parseLong(t.group(1))) + " data dibaca";
+                    else if (v.find()) info = " | " + angka(Long.parseLong(v.group(1))) + " data/detik";
+                    cetak(mulai, jenis + info);
+                    terakhir[0] = System.currentTimeMillis();
+                } else if (line.startsWith("INFO: ") && sudahBaca && !tahap[0].startsWith("4/4")) {
+                    // log-progress hanya muncul saat membaca; pesan lain setelahnya = tahap tulis
+                    tahap[0] = "4/4 tulis peta";
+                    cetak(mulai, "4/4 tulis peta (paling lama, layar bisa diam beberapa menit)");
+                    terakhir[0] = System.currentTimeMillis();
+                } else if (line.startsWith("SEVERE") || line.startsWith("WARNING") || msg.contains("Exception") || msg.contains("Error")) {
+                    System.out.println("  ! " + msg);
+                    if (msg.contains("OutOfMemoryError"))
+                        System.out.println("  -> RAM kurang. Jalankan ulang: XOSS-Map-Updater.bat --ram 4g (atau tutup aplikasi lain)");
+                }
+            }
+        }
+        int rc = p.waitFor();
+        cetak(mulai, rc == 0 ? "Generate selesai" : "Berhenti dengan error (lihat " + logFile.getFileName() + ")");
+        return rc;
+    }
+    static void cetak(long mulai, String s) {
+        long d = (System.currentTimeMillis() - mulai) / 1000;
+        System.out.printf("  [%02d:%02d:%02d] %s%n", d / 3600, d / 60 % 60, d % 60, s);
+    }
+    static String angka(long n) {
+        if (n >= 1_000_000) return String.format("%.1f juta", n / 1e6);
+        if (n >= 1_000) return String.format("%.0f ribu", n / 1e3);
+        return "" + n;
+    }
+
     // ---------- Osmosis ----------
     static List<String> perintahOsmosis(Path osmosisDir, Path writerJar, Path pbf, Header h, Path tagConf, Path out) throws IOException {
         String java = Paths.get(System.getProperty("java.home"), "bin", isWin() ? "java.exe" : "java").toString();
@@ -146,9 +212,13 @@ public class XossMapUpdater {
             }
         }
         cp.append(writerJar);
-        List<String> c = new ArrayList<>(List.of(java, "-Xmx" + RAM, "-cp", cp.toString(),
+        List<String> c = new ArrayList<>(List.of(java, "-Xmx" + RAM,
+                "-Duser.language=en", "-Duser.country=US",
+                "-Djava.util.logging.SimpleFormatter.format=%4$s: %5$s%6$s%n",
+                "-cp", cp.toString(),
                 "org.openstreetmap.osmosis.core.Osmosis",
                 "--rbf", "file=" + pbf, "workers=" + Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() - 1)),
+                "--log-progress", "interval=15",
                 "--bounding-box", "top=" + h.maxLat(), "left=" + h.minLon(), "bottom=" + h.minLat(), "right=" + h.maxLon(),
                 "completeWays=yes", "completeRelations=yes",
                 "--mapfile-writer", "file=" + out,

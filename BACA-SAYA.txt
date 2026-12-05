@@ -21,7 +21,7 @@ CARA PAKAI
 
 FOLDER
 peta_asli\  -> taruh peta dari XOSS di sini
-hasil\      -> peta baru
+hasil\      -> peta baru + log-<nama>.txt (log lengkap, kirim ini kalau ada error)
 backup\     -> salinan otomatis peta asli per tanggal-jam
 data\       -> data OSM (dipakai ulang selama umurnya kurang dari 7 hari)
 tools\      -> Java, Osmosis, mapsforge writer (otomatis)
