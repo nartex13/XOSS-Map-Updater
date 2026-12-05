@@ -282,6 +282,8 @@ public class XossMapUpdater {
                 "org.openstreetmap.osmosis.core.Osmosis",
                 "--rbf", "file=" + pbf, "workers=" + Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() - 1)),
                 "--log-progress", "interval=15",
+                // Bangunan tidak dipakai peta XOSS tapi jumlahnya jutaan: buang sejak awal supaya tahap susun jauh lebih cepat
+                "--tag-filter", "reject-ways", "building=*",
                 "--bounding-box", "top=" + h.maxLat(), "left=" + h.minLon(), "bottom=" + h.minLat(), "right=" + h.maxLon(),
                 "completeWays=yes", "completeRelations=yes",
                 "--mapfile-writer", "file=" + out,
