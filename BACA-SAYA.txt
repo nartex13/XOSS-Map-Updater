@@ -1,0 +1,41 @@
+XOSS MAP UPDATER
+================
+Memperbarui peta offline XOSS NAV / NAV Pro dari data OpenStreetMap terbaru.
+Gratis, semua bahan diunduh dari sumber resmi (Adoptium, Osmosis, Mapsforge, Geofabrik).
+
+KEBUTUHAN
+- Windows 10/11 64-bit
+- RAM minimal 8 GB, ruang disk kosong +-5 GB
+- Internet (pertama kali unduh +-1,7 GB)
+
+CARA PAKAI
+1. Colok XOSS ke PC (layar alat menampilkan "USB Connected").
+2. Copy file peta .map dari XOSS ke folder "peta_asli" (boleh beberapa sekaligus).
+   Simpan juga salinan di tempat lain sebagai backup tambahan.
+3. Double-click XOSS-Map-Updater.bat, lalu tunggu sampai muncul "Selesai".
+   Pertama kali lama karena harus unduh semua bahan. Berikutnya lebih cepat.
+4. Hasil ada di folder "hasil" dengan nama file yang sama.
+5. Copy file dari "hasil" ke XOSS, timpa file lama, lalu cabut USB dengan aman.
+6. Cek di alat: peta tampil, nama jalan muncul, bisa di-zoom.
+   Kalau bermasalah, kembalikan file dari folder "backup".
+
+FOLDER
+peta_asli\  -> taruh peta dari XOSS di sini
+hasil\      -> peta baru
+backup\     -> salinan otomatis peta asli per tanggal-jam
+data\       -> data OSM (dipakai ulang selama umurnya kurang dari 7 hari)
+tools\      -> Java, Osmosis, mapsforge writer (otomatis)
+
+OPSI (jalankan dari CMD di folder ini)
+XOSS-Map-Updater.bat --ram 4g          kalau PC cuma 8 GB / error OutOfMemory
+XOSS-Map-Updater.bat --max-umur 0      paksa unduh data OSM terbaru
+XOSS-Map-Updater.bat --pbf-url URL     ganti sumber data, misal peta di luar Indonesia:
+    https://download.geofabrik.de/asia/malaysia-singapore-brunei-latest.osm.pbf
+XOSS-Map-Updater.bat --dry-run         cek saja tanpa unduh dan generate
+
+CATATAN
+- Tool membaca area, jenis data, dan zoom langsung dari file asli XOSS.
+- Kalau tile mencakup negara lain (misal Malaysia), data di luar Indonesia tidak ikut,
+  kecuali sumber data diganti lewat --pbf-url.
+- Tingkat zoom tampilnya jalan kecil adalah perkiraan, jadi bisa sedikit beda dari peta resmi.
+- Bukan alat resmi XOSS. Kalau firmware menolak file, pakai lagi file dari folder backup.

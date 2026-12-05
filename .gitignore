@@ -1,0 +1,9 @@
+# file peta & hasil (besar, jangan di-commit)
+*.map
+*.map.tmp
+*.osm.pbf
+*.part
+hasil/
+backup/
+data/
+tools/

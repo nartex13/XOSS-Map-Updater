@@ -1,0 +1,43 @@
+# XOSS Map Updater
+
+Tool gratis untuk memperbarui peta offline **XOSS NAV / NAV Pro** (format Mapsforge `.map`) dari data **OpenStreetMap** terbaru, tanpa menunggu update resmi dari XOSS.
+
+Tool membaca area, jenis data, dan level zoom langsung dari file peta asli XOSS, lalu membuat ulang peta dengan pengaturan yang sama.
+
+## Kebutuhan
+- Windows 10/11 64-bit
+- RAM minimal 8 GB, ruang disk kosong ±5 GB
+- Internet (pertama kali unduh ±1,7 GB)
+
+Java, Osmosis, dan mapsforge-map-writer diunduh otomatis ke folder `tools\` (portabel, tidak mengubah sistem).
+
+## Cara pakai
+1. Download repo ini (**Code → Download ZIP**), lalu extract.
+2. Colok XOSS ke PC, copy file `.map` dari alat ke folder `peta_asli\`.
+3. Double-click `XOSS-Map-Updater.bat`, tunggu sampai muncul **Selesai**.
+4. Copy file dari folder `hasil\` ke XOSS, timpa file lama.
+5. Cek di alat. Kalau bermasalah, kembalikan file dari folder `backup\`.
+
+Detail dan opsi tambahan ada di [`BACA-SAYA.txt`](BACA-SAYA.txt).
+
+## Opsi
+| Opsi | Fungsi |
+|---|---|
+| `--ram 4g` | Kurangi pemakaian RAM |
+| `--max-umur 0` | Paksa unduh data OSM terbaru |
+| `--pbf-url URL` | Ganti sumber data (default: Indonesia dari Geofabrik) |
+| `--dry-run` | Cek saja tanpa unduh/generate |
+
+## Catatan
+- Bukan tool resmi XOSS. Selalu simpan backup peta asli.
+- Level zoom munculnya jalan kecil berupa perkiraan, tampilan bisa sedikit beda dari peta resmi.
+- Data peta © kontributor OpenStreetMap, lisensi ODbL.
+
+## Sumber bahan
+- Java: [Eclipse Temurin](https://adoptium.net)
+- [Osmosis](https://github.com/openstreetmap/osmosis)
+- [Mapsforge map-writer](https://github.com/mapsforge/mapsforge)
+- Data OSM: [Geofabrik](https://download.geofabrik.de)
+
+## Lisensi
+MIT
