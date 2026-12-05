@@ -14,7 +14,7 @@ Java, Osmosis, dan mapsforge-map-writer diunduh otomatis ke folder `tools\` (por
 ## Cara pakai
 1. Download repo ini (**Code → Download ZIP**), lalu extract.
 2. Colok XOSS ke PC, copy file `.map` dari alat ke folder `peta_asli\`.
-3. Double-click `XOSS-Map-Updater.bat`, tunggu sampai muncul **Selesai**.
+3. Double-click `XOSS-Map-Updater.bat`, klik **Mulai update** di jendela yang muncul, tunggu sampai **Selesai**. Menutup jendela saat proses berjalan akan meminta konfirmasi dulu.
 4. Copy file dari folder `hasil\` ke XOSS, timpa file lama.
 5. Cek di alat. Kalau bermasalah, kembalikan file dari folder `backup\`.
 
@@ -27,6 +27,7 @@ Detail dan opsi tambahan ada di [`BACA-SAYA.txt`](BACA-SAYA.txt).
 | `--max-umur 0` | Paksa unduh data OSM terbaru |
 | `--pbf-url URL` | Ganti sumber data (default: Indonesia dari Geofabrik) |
 | `--dry-run` | Cek saja tanpa unduh/generate |
+| `--cli` | Jalan di CMD tanpa jendela aplikasi |
 
 ## Catatan
 - Bukan tool resmi XOSS. Selalu simpan backup peta asli.

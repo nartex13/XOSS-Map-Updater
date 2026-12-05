@@ -34,7 +34,33 @@ public class XossMapUpdater {
     static Path BASE, ASLI, HASIL, BACKUP, TOOLS, DATA;
     static boolean DRY = false;
 
+    static volatile Process PROSES;   // Osmosis yang sedang jalan (untuk dihentikan saat batal)
+    static volatile boolean SEDANG_JALAN = false;
+
     public static void main(String[] args) throws Exception {
+        boolean cli = Arrays.asList(args).contains("--cli") || Arrays.asList(args).contains("--dry-run")
+                || java.awt.GraphicsEnvironment.isHeadless();
+        String[] sisa = Arrays.stream(args).filter(a -> !a.equals("--cli")).toArray(String[]::new);
+        if (cli) {
+            Runtime.getRuntime().addShutdownHook(new Thread(XossMapUpdater::hentikanProses));
+            jalankan(sisa);
+        } else {
+            Gui.buka(sisa);
+        }
+    }
+
+    static void hentikanProses() {
+        Process p = PROSES;
+        if (p != null && p.isAlive()) {
+            p.descendants().forEach(ProcessHandle::destroyForcibly);
+            p.destroyForcibly();
+        }
+        try (DirectoryStream<Path> ds = Files.newDirectoryStream(Paths.get("hasil").toAbsolutePath(), "*.tmp")) {
+            for (Path t : ds) Files.deleteIfExists(t);
+        } catch (Exception ignored) { }
+    }
+
+    static void jalankan(String[] args) throws Exception {
         for (int i = 0; i < args.length; i++) {
             switch (args[i]) {
                 case "--dry-run": DRY = true; break;
@@ -139,6 +165,7 @@ public class XossMapUpdater {
     // Log lengkap disimpan ke hasil\log-<nama>.txt untuk dicek kalau gagal.
     static int jalankanDenganProgress(List<String> cmd, Path logFile) throws Exception {
         Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
+        PROSES = p;
         long mulai = System.currentTimeMillis();
         final long[] terakhir = {mulai};
         final String[] tahap = {"Persiapan"};
@@ -188,6 +215,7 @@ public class XossMapUpdater {
             }
         }
         int rc = p.waitFor();
+        PROSES = null;
         cetak(mulai, rc == 0 ? "Generate selesai" : "Berhenti dengan error (lihat " + logFile.getFileName() + ")");
         return rc;
     }
@@ -379,6 +407,96 @@ public class XossMapUpdater {
                 case "place": return 12;
                 default: return poi ? 15 : 13;
             }
+        }
+    }
+
+    // ---------- Jendela aplikasi ----------
+    static class Gui {
+        static void buka(String[] args) {
+            javax.swing.SwingUtilities.invokeLater(() -> {
+                try { javax.swing.UIManager.setLookAndFeel(javax.swing.UIManager.getSystemLookAndFeelClassName()); } catch (Exception ignored) { }
+                javax.swing.JFrame f = new javax.swing.JFrame("XOSS Map Updater");
+                javax.swing.JTextArea area = new javax.swing.JTextArea(24, 90);
+                area.setEditable(false);
+                area.setFont(new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 13));
+                javax.swing.JLabel status = new javax.swing.JLabel("Siap. Taruh file .map di folder peta_asli lalu klik Mulai.");
+                status.setBorder(javax.swing.BorderFactory.createEmptyBorder(6, 8, 6, 8));
+                javax.swing.JButton mulai = new javax.swing.JButton("Mulai update");
+                javax.swing.JButton folderAsli = new javax.swing.JButton("Buka peta_asli");
+                javax.swing.JButton folderHasil = new javax.swing.JButton("Buka hasil");
+                javax.swing.JPanel tombol = new javax.swing.JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT));
+                tombol.add(mulai); tombol.add(folderAsli); tombol.add(folderHasil);
+                f.add(tombol, java.awt.BorderLayout.NORTH);
+                f.add(new javax.swing.JScrollPane(area), java.awt.BorderLayout.CENTER);
+                f.add(status, java.awt.BorderLayout.SOUTH);
+
+                PrintStream ps = new PrintStream(new AreaStream(area, status), true, StandardCharsets.UTF_8);
+                System.setOut(ps); System.setErr(ps);
+
+                folderAsli.addActionListener(e -> bukaFolder("peta_asli"));
+                folderHasil.addActionListener(e -> bukaFolder("hasil"));
+                mulai.addActionListener(e -> {
+                    mulai.setEnabled(false);
+                    SEDANG_JALAN = true;
+                    area.setText("");
+                    Thread t = new Thread(() -> {
+                        try { jalankan(args); }
+                        catch (Exception ex) { System.out.println("\n[ERROR] " + ex); }
+                        finally {
+                            SEDANG_JALAN = false;
+                            javax.swing.SwingUtilities.invokeLater(() -> { mulai.setEnabled(true); mulai.setText("Jalankan lagi"); });
+                        }
+                    });
+                    t.setDaemon(true); t.start();
+                });
+
+                f.setDefaultCloseOperation(javax.swing.JFrame.DO_NOTHING_ON_CLOSE);
+                f.addWindowListener(new java.awt.event.WindowAdapter() {
+                    @Override public void windowClosing(java.awt.event.WindowEvent e) {
+                        if (SEDANG_JALAN) {
+                            Object[] opsi = {"Lanjutkan proses", "Ya, batalkan & tutup"};
+                            int pilih = javax.swing.JOptionPane.showOptionDialog(f,
+                                    "Update peta masih berjalan.\n\nKalau ditutup sekarang, proses dibatalkan dan harus diulang dari awal.\n"
+                                    + "Peta asli tetap aman di folder backup.\n\nYakin mau menutup?",
+                                    "Proses belum selesai", javax.swing.JOptionPane.YES_NO_OPTION, javax.swing.JOptionPane.WARNING_MESSAGE,
+                                    null, opsi, opsi[0]);
+                            if (pilih != 1) return;
+                            hentikanProses();
+                        }
+                        f.dispose();
+                        System.exit(0);
+                    }
+                });
+                f.pack(); f.setLocationRelativeTo(null); f.setVisible(true);
+            });
+        }
+
+        static void bukaFolder(String nama) {
+            try {
+                Path p = Paths.get(nama).toAbsolutePath();
+                Files.createDirectories(p);
+                java.awt.Desktop.getDesktop().open(p.toFile());
+            } catch (Exception ex) { System.out.println("Tidak bisa membuka folder: " + ex.getMessage()); }
+        }
+    }
+
+    // Mengalirkan output ke jendela: baris utuh ke area log, baris yang sedang ditulis (progress unduhan) ke status bar
+    static class AreaStream extends OutputStream {
+        private final javax.swing.JTextArea area; private final javax.swing.JLabel status;
+        private final ByteArrayOutputStream buf = new ByteArrayOutputStream();
+        AreaStream(javax.swing.JTextArea a, javax.swing.JLabel s) { area = a; status = s; }
+        @Override public synchronized void write(int b) {
+            if (b == '\n') {
+                String line = buf.toString(StandardCharsets.UTF_8); buf.reset();
+                javax.swing.SwingUtilities.invokeLater(() -> {
+                    area.append(line + "\n");
+                    area.setCaretPosition(area.getDocument().getLength());
+                    if (!line.isBlank()) status.setText(line.trim());
+                });
+            } else if (b == '\r') {
+                String line = buf.toString(StandardCharsets.UTF_8); buf.reset();
+                if (!line.isBlank()) javax.swing.SwingUtilities.invokeLater(() -> status.setText(line.trim()));
+            } else buf.write(b);
         }
     }
 }

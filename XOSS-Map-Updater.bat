@@ -19,6 +19,12 @@ del tools\jre.zip
 if not exist "%JAVA%" (echo Java tidak ditemukan setelah extract. & pause & exit /b 1)
 
 :run
+REM Tanpa opsi: buka jendela aplikasi (ada konfirmasi saat ditutup).
+REM Dengan opsi (misal --cli, --ram 4g --cli, --dry-run): jalan di jendela CMD ini.
+if "%~1"=="" (
+  start "" "tools\jre\bin\javaw.exe" -jar XossMapUpdater.jar
+  exit /b 0
+)
 "%JAVA%" -jar XossMapUpdater.jar %*
 echo.
 pause

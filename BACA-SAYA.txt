@@ -12,7 +12,9 @@ CARA PAKAI
 1. Colok XOSS ke PC (layar alat menampilkan "USB Connected").
 2. Copy file peta .map dari XOSS ke folder "peta_asli" (boleh beberapa sekaligus).
    Simpan juga salinan di tempat lain sebagai backup tambahan.
-3. Double-click XOSS-Map-Updater.bat, lalu tunggu sampai muncul "Selesai".
+3. Double-click XOSS-Map-Updater.bat. Jendela aplikasi terbuka, klik "Mulai update",
+   lalu tunggu sampai muncul "Selesai". Kalau jendela ditutup saat proses jalan,
+   akan muncul konfirmasi dulu.
    Pertama kali lama karena harus unduh semua bahan. Berikutnya lebih cepat.
 4. Hasil ada di folder "hasil" dengan nama file yang sama.
 5. Copy file dari "hasil" ke XOSS, timpa file lama, lalu cabut USB dengan aman.
@@ -26,7 +28,7 @@ backup\     -> salinan otomatis peta asli per tanggal-jam
 data\       -> data OSM (dipakai ulang selama umurnya kurang dari 7 hari)
 tools\      -> Java, Osmosis, mapsforge writer (otomatis)
 
-OPSI (jalankan dari CMD di folder ini)
+OPSI (jalankan dari CMD di folder ini; dengan opsi, tool jalan di CMD tanpa jendela)
 XOSS-Map-Updater.bat --ram 4g          kalau PC cuma 8 GB / error OutOfMemory
 XOSS-Map-Updater.bat --max-umur 0      paksa unduh data OSM terbaru
 XOSS-Map-Updater.bat --pbf-url URL     ganti sumber data, misal peta di luar Indonesia:
