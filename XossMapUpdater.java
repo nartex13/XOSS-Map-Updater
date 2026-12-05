@@ -467,8 +467,9 @@ public class XossMapUpdater {
                 javax.swing.JButton mulai = new javax.swing.JButton("Mulai update");
                 javax.swing.JButton folderAsli = new javax.swing.JButton("Buka peta_asli");
                 javax.swing.JButton folderHasil = new javax.swing.JButton("Buka hasil");
+                javax.swing.JButton preview = new javax.swing.JButton("Preview peta");
                 javax.swing.JPanel tombol = new javax.swing.JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT));
-                tombol.add(mulai); tombol.add(folderAsli); tombol.add(folderHasil);
+                tombol.add(mulai); tombol.add(preview); tombol.add(folderAsli); tombol.add(folderHasil);
                 f.add(tombol, java.awt.BorderLayout.NORTH);
                 f.add(new javax.swing.JScrollPane(area), java.awt.BorderLayout.CENTER);
                 f.add(status, java.awt.BorderLayout.SOUTH);
@@ -478,6 +479,15 @@ public class XossMapUpdater {
 
                 folderAsli.addActionListener(e -> bukaFolder("peta_asli"));
                 folderHasil.addActionListener(e -> bukaFolder("hasil"));
+                preview.addActionListener(e -> {
+                    List<Path> peta = new ArrayList<>();
+                    for (String dir : new String[]{"peta_asli", "hasil"}) {
+                        try (DirectoryStream<Path> ds = Files.newDirectoryStream(Paths.get(dir).toAbsolutePath(), "*.map")) {
+                            List<Path> l = new ArrayList<>(); ds.forEach(l::add); Collections.sort(l); peta.addAll(l);
+                        } catch (IOException ignored) { }
+                    }
+                    MapPreview.buka(f, peta);
+                });
                 mulai.addActionListener(e -> {
                     mulai.setEnabled(false);
                     SEDANG_JALAN = true;

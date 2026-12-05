@@ -18,6 +18,8 @@ CARA PAKAI
    akan muncul konfirmasi dulu.
    Pertama kali lama karena harus unduh semua bahan. Berikutnya lebih cepat.
 4. Hasil ada di folder "hasil" dengan nama file yang sama.
+   Klik "Preview peta" untuk melihat isinya. Tombol "Bandingkan" berpindah
+   antara peta asli dan hasil di lokasi yang sama. Geser = tarik mouse, zoom = scroll.
 5. Copy file dari "hasil" ke XOSS, timpa file lama, lalu cabut USB dengan aman.
 6. Cek di alat: peta tampil, nama jalan muncul, bisa di-zoom.
    Kalau bermasalah, kembalikan file dari folder "backup".

@@ -15,8 +15,9 @@ Java, Osmosis, dan mapsforge-map-writer diunduh otomatis ke folder `tools\` (por
 1. Download repo ini (**Code → Download ZIP**), lalu extract.
 2. Colok XOSS ke PC, copy file `.map` dari alat ke folder `peta_asli\`.
 3. Double-click `XOSS-Map-Updater.bat`, klik **Mulai update** di jendela yang muncul, tunggu sampai **Selesai**. Menutup jendela saat proses berjalan akan meminta konfirmasi dulu.
-4. Copy file dari folder `hasil\` ke XOSS, timpa file lama.
-5. Cek di alat. Kalau bermasalah, kembalikan file dari folder `backup\`.
+4. Klik **Preview peta** untuk melihat hasilnya dan membandingkan dengan peta asli (tombol **Bandingkan**).
+5. Copy file dari folder `hasil\` ke XOSS, timpa file lama.
+6. Cek di alat. Kalau bermasalah, kembalikan file dari folder `backup\`.
 
 Opsional: jalankan `Buat-Shortcut-Desktop.bat` untuk membuat shortcut berikon di Desktop.
 
@@ -43,9 +44,10 @@ Detail dan opsi tambahan ada di [`BACA-SAYA.txt`](BACA-SAYA.txt).
 - Data OSM: [Geofabrik](https://download.geofabrik.de)
 
 ## Build ulang dari source
-`XossMapUpdater.jar` adalah hasil compile `XossMapUpdater.java`:
+`XossMapUpdater.jar` adalah hasil compile `XossMapUpdater.java` dan `MapPreview.java` (+ ikon di `icons/`):
 ```
-javac --release 17 -d build XossMapUpdater.java
+javac --release 17 -d build XossMapUpdater.java MapPreview.java
+cp -r icons build/
 jar cfe XossMapUpdater.jar XossMapUpdater -C build .
 ```
 
