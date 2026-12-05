@@ -485,9 +485,11 @@ public class XossMapUpdater {
         private final javax.swing.JTextArea area; private final javax.swing.JLabel status;
         private final ByteArrayOutputStream buf = new ByteArrayOutputStream();
         AreaStream(javax.swing.JTextArea a, javax.swing.JLabel s) { area = a; status = s; }
+        private String sisaCR = null;   // isi baris sebelum '\r' (Windows: "\r\n" = akhir baris biasa)
         @Override public synchronized void write(int b) {
             if (b == '\n') {
-                String line = buf.toString(StandardCharsets.UTF_8); buf.reset();
+                String line = buf.size() > 0 || sisaCR == null ? buf.toString(StandardCharsets.UTF_8) : sisaCR;
+                buf.reset(); sisaCR = null;
                 javax.swing.SwingUtilities.invokeLater(() -> {
                     area.append(line + "\n");
                     area.setCaretPosition(area.getDocument().getLength());
@@ -495,8 +497,9 @@ public class XossMapUpdater {
                 });
             } else if (b == '\r') {
                 String line = buf.toString(StandardCharsets.UTF_8); buf.reset();
+                sisaCR = line;
                 if (!line.isBlank()) javax.swing.SwingUtilities.invokeLater(() -> status.setText(line.trim()));
-            } else buf.write(b);
+            } else { sisaCR = null; buf.write(b); }
         }
     }
 }
