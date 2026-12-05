@@ -22,6 +22,10 @@ CARA PAKAI
 6. Cek di alat: peta tampil, nama jalan muncul, bisa di-zoom.
    Kalau bermasalah, kembalikan file dari folder "backup".
 
+SHORTCUT
+Double-click Buat-Shortcut-Desktop.bat untuk membuat shortcut "XOSS Map Updater"
+berikon di Desktop (cukup sekali).
+
 FOLDER
 peta_asli\  -> taruh peta dari XOSS di sini
 hasil\      -> peta baru + log-<nama>.txt (log lengkap, kirim ini kalau ada error)

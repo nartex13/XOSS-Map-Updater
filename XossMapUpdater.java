@@ -453,6 +453,12 @@ public class XossMapUpdater {
             javax.swing.SwingUtilities.invokeLater(() -> {
                 try { javax.swing.UIManager.setLookAndFeel(javax.swing.UIManager.getSystemLookAndFeelClassName()); } catch (Exception ignored) { }
                 javax.swing.JFrame f = new javax.swing.JFrame("XOSS Map Updater");
+                List<java.awt.Image> ikon = new ArrayList<>();
+                for (int ukuran : new int[]{16, 24, 32, 48, 64, 128, 256}) {
+                    java.net.URL u = XossMapUpdater.class.getResource("/icons/icon-" + ukuran + ".png");
+                    if (u != null) ikon.add(new javax.swing.ImageIcon(u).getImage());
+                }
+                if (!ikon.isEmpty()) f.setIconImages(ikon);
                 javax.swing.JTextArea area = new javax.swing.JTextArea(24, 90);
                 area.setEditable(false);
                 area.setFont(new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 13));

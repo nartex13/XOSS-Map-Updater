@@ -18,6 +18,8 @@ Java, Osmosis, dan mapsforge-map-writer diunduh otomatis ke folder `tools\` (por
 4. Copy file dari folder `hasil\` ke XOSS, timpa file lama.
 5. Cek di alat. Kalau bermasalah, kembalikan file dari folder `backup\`.
 
+Opsional: jalankan `Buat-Shortcut-Desktop.bat` untuk membuat shortcut berikon di Desktop.
+
 Detail dan opsi tambahan ada di [`BACA-SAYA.txt`](BACA-SAYA.txt).
 
 ## Opsi
