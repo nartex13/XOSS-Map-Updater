@@ -5,7 +5,8 @@ Gratis, semua bahan diunduh dari sumber resmi (Adoptium, Osmosis, Mapsforge, Geo
 
 KEBUTUHAN
 - Windows 10/11 64-bit
-- RAM minimal 8 GB, ruang disk kosong +-5 GB
+- RAM minimal 8 GB, ruang kosong minimal 25 GB di drive tempat folder tool ini
+  (file sementara disimpan di folder tmp\ dan dihapus otomatis setelah selesai)
 - Internet (pertama kali unduh +-1,7 GB)
 
 CARA PAKAI

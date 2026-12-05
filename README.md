@@ -6,7 +6,7 @@ Tool membaca area, jenis data, dan level zoom langsung dari file peta asli XOSS,
 
 ## Kebutuhan
 - Windows 10/11 64-bit
-- RAM minimal 8 GB, ruang disk kosong ±5 GB
+- RAM minimal 8 GB, ruang kosong minimal 25 GB di drive tempat folder tool (file sementara disimpan di `tmp\` dan dihapus otomatis)
 - Internet (pertama kali unduh ±1,7 GB)
 
 Java, Osmosis, dan mapsforge-map-writer diunduh otomatis ke folder `tools\` (portabel, tidak mengubah sistem).

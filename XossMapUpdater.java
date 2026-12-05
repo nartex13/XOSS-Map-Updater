@@ -31,7 +31,8 @@ public class XossMapUpdater {
     static String WRITER_URL = "https://repo1.maven.org/maven2/org/mapsforge/mapsforge-map-writer/0.21.0/mapsforge-map-writer-0.21.0-jar-with-dependencies.jar";
     // =====================================
 
-    static Path BASE, ASLI, HASIL, BACKUP, TOOLS, DATA;
+    static Path BASE, ASLI, HASIL, BACKUP, TOOLS, DATA, TMP;
+    static int MIN_DISK_GB = 25;   // ruang kosong minimal untuk file sementara
     static boolean DRY = false;
 
     static volatile Process PROSES;   // Osmosis yang sedang jalan (untuk dihentikan saat batal)
@@ -55,6 +56,8 @@ public class XossMapUpdater {
             p.descendants().forEach(ProcessHandle::destroyForcibly);
             p.destroyForcibly();
         }
+        try { Thread.sleep(1000); } catch (InterruptedException ignored) { }
+        bersihkanTmp();
         try (DirectoryStream<Path> ds = Files.newDirectoryStream(Paths.get("hasil").toAbsolutePath(), "*.tmp")) {
             for (Path t : ds) Files.deleteIfExists(t);
         } catch (Exception ignored) { }
@@ -73,7 +76,9 @@ public class XossMapUpdater {
         BASE = Paths.get("").toAbsolutePath();
         ASLI = BASE.resolve("peta_asli"); HASIL = BASE.resolve("hasil");
         BACKUP = BASE.resolve("backup"); TOOLS = BASE.resolve("tools"); DATA = BASE.resolve("data");
-        for (Path p : List.of(ASLI, HASIL, BACKUP, TOOLS, DATA)) Files.createDirectories(p);
+        TMP = BASE.resolve("tmp");
+        for (Path p : List.of(ASLI, HASIL, BACKUP, TOOLS, DATA, TMP)) Files.createDirectories(p);
+        bersihkanTmp();
 
         judul("XOSS Map Updater");
         List<Path> maps = new ArrayList<>();
@@ -123,6 +128,12 @@ public class XossMapUpdater {
 
         // 4. Data OSM
         judul("4. Data OpenStreetMap");
+        long kosongGB = Files.getFileStore(BASE).getUsableSpace() / 1_000_000_000L;
+        System.out.println("  Ruang kosong di drive tool: " + kosongGB + " GB (file sementara disimpan di folder tmp\\)");
+        if (kosongGB < MIN_DISK_GB && !DRY) {
+            System.out.println("  [BERHENTI] Butuh minimal " + MIN_DISK_GB + " GB kosong. Pindahkan folder tool ke drive yang lebih lega, atau kosongkan drive ini.");
+            return;
+        }
         Path pbf = DATA.resolve(PBF_URL.substring(PBF_URL.lastIndexOf('/') + 1));
         if (!DRY) siapkanPbf(pbf);
 
@@ -181,43 +192,66 @@ public class XossMapUpdater {
             } catch (InterruptedException ignored) { }
         });
         detak.setDaemon(true); detak.start();
-        System.out.println("  Tahap: 1/4 baca titik -> 2/4 baca garis -> 3/4 baca relasi -> 4/4 tulis peta");
-        System.out.println("  Total biasanya 20-60 menit. Jangan tutup jendela ini.");
+        System.out.println("  Tahap: 1/5 baca titik -> 2/5 baca garis -> 3/5 baca relasi -> 4/5 saring & susun -> 5/5 tulis peta");
+        System.out.println("  Total biasanya 30-90 menit. Jangan tutup jendela ini.");
         try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8));
              PrintWriter log = new PrintWriter(Files.newBufferedWriter(logFile, StandardCharsets.UTF_8))) {
-            String line; boolean sudahBaca = false;
+            String line; boolean sudahBaca = false; boolean diskPenuh = false; long cetakAdd = 0;
+            java.util.regex.Pattern ansi = java.util.regex.Pattern.compile("\u001B\\[[0-9;]*[A-Za-z]");
+            java.util.regex.Pattern laju = java.util.regex.Pattern.compile("([0-9]+)(?:\\.[0-9]+)? (?:entities|objects)/second");
+            java.util.regex.Pattern add = java.util.regex.Pattern.compile("Add (nodes|ways|relations): ([0-9,.]+)");
             while ((line = r.readLine()) != null) {
+                line = ansi.matcher(line).replaceAll("").trim();
+                if (line.isEmpty()) continue;
                 log.println(line); log.flush();
                 String msg = line.startsWith("INFO: ") ? line.substring(6) : line;
                 if (line.startsWith("SLF4J")) continue;
-                boolean selesaiBaca = msg.toLowerCase().contains("complete");
-                if (msg.startsWith("Processing ") && !selesaiBaca) {
-                    String jenis = msg.contains("Relation") ? "3/4 baca relasi" : msg.contains("Way") ? "2/4 baca garis (jalan, sungai, area)"
-                            : msg.contains("Node") ? "1/4 baca titik" : "Baca data";
+                java.util.regex.Matcher a = add.matcher(msg);
+                if (msg.startsWith("Processing completion")) {
+                    tahap[0] = "4/5 saring area & susun data";
+                    cetak(mulai, tahap[0] + " (banyak pakai disk sementara)");
+                    terakhir[0] = System.currentTimeMillis();
+                } else if (msg.startsWith("Processing ")) {
+                    String jenis = msg.contains("Relation") ? "3/5 baca relasi" : msg.contains("Way") ? "2/5 baca garis (jalan, sungai, area)"
+                            : msg.contains("Node") ? "1/5 baca titik" : "Baca data";
                     tahap[0] = jenis; sudahBaca = true;
-                    String info = "";
-                    java.util.regex.Matcher t = java.util.regex.Pattern.compile("(\\d+) entities processed").matcher(msg);
-                    java.util.regex.Matcher v = java.util.regex.Pattern.compile("([0-9]+)(?:\\.[0-9]+)? entities/second").matcher(msg);
-                    if (t.find()) info = " | " + angka(Long.parseLong(t.group(1))) + " data dibaca";
-                    else if (v.find()) info = " | " + angka(Long.parseLong(v.group(1))) + " data/detik";
-                    cetak(mulai, jenis + info);
+                    java.util.regex.Matcher v = laju.matcher(msg);
+                    cetak(mulai, jenis + (v.find() ? " | " + angka(Long.parseLong(v.group(1))) + " data/detik" : ""));
                     terakhir[0] = System.currentTimeMillis();
-                } else if (line.startsWith("INFO: ") && sudahBaca && !tahap[0].startsWith("4/4")) {
-                    // log-progress hanya muncul saat membaca; pesan lain setelahnya = tahap tulis
-                    tahap[0] = "4/4 tulis peta";
-                    cetak(mulai, "4/4 tulis peta (paling lama, layar bisa diam beberapa menit)");
+                } else if (a.find()) {
+                    tahap[0] = "4/5 saring area & susun data";
+                    if (System.currentTimeMillis() - cetakAdd > 15000) {
+                        String apa = a.group(1).equals("nodes") ? "titik" : a.group(1).equals("ways") ? "garis" : "relasi";
+                        cetak(mulai, "4/5 susun data | " + angka(Long.parseLong(a.group(2).replaceAll("[,.]", ""))) + " " + apa);
+                        cetakAdd = System.currentTimeMillis();
+                    }
                     terakhir[0] = System.currentTimeMillis();
-                } else if (line.startsWith("SEVERE") || line.startsWith("WARNING") || msg.contains("Exception") || msg.contains("Error")) {
+                } else if (line.startsWith("INFO: ") && sudahBaca && tahap[0].startsWith("4/5")) {
+                    tahap[0] = "5/5 tulis peta";
+                    cetak(mulai, "5/5 tulis peta (layar bisa diam beberapa menit)");
+                    terakhir[0] = System.currentTimeMillis();
+                } else if (line.startsWith("SEVERE") || line.startsWith("WARNING") || msg.startsWith("Caused by")
+                        || (!line.startsWith("at ") && (msg.contains("Exception") || msg.contains("Error")))) {
                     System.out.println("  ! " + msg);
                     if (msg.contains("OutOfMemoryError"))
                         System.out.println("  -> RAM kurang. Jalankan ulang: XOSS-Map-Updater.bat --ram 4g (atau tutup aplikasi lain)");
+                    if (msg.contains("not enough space") || msg.contains("No space left")) diskPenuh = true;
                 }
             }
+            if (diskPenuh) System.out.println("  -> Disk penuh. Kosongkan drive tempat folder tool ini berada (butuh +-" + MIN_DISK_GB + " GB).");
         }
         int rc = p.waitFor();
         PROSES = null;
+        bersihkanTmp();
         cetak(mulai, rc == 0 ? "Generate selesai" : "Berhenti dengan error (lihat " + logFile.getFileName() + ")");
         return rc;
+    }
+    // Hapus file sementara Osmosis (bisa belasan GB) dari folder tmp\ milik tool ini saja
+    static void bersihkanTmp() {
+        if (TMP == null || !Files.isDirectory(TMP)) return;
+        try (var w = Files.walk(TMP)) {
+            w.sorted(Comparator.reverseOrder()).filter(x -> !x.equals(TMP)).forEach(x -> { try { Files.deleteIfExists(x); } catch (IOException ignored) { } });
+        } catch (IOException ignored) { }
     }
     static void cetak(long mulai, String s) {
         long d = (System.currentTimeMillis() - mulai) / 1000;
@@ -242,6 +276,7 @@ public class XossMapUpdater {
         cp.append(writerJar);
         List<String> c = new ArrayList<>(List.of(java, "-Xmx" + RAM,
                 "-Duser.language=en", "-Duser.country=US",
+                "-Djava.io.tmpdir=" + TMP,
                 "-Djava.util.logging.SimpleFormatter.format=%4$s: %5$s%6$s%n",
                 "-cp", cp.toString(),
                 "org.openstreetmap.osmosis.core.Osmosis",
