@@ -19,6 +19,6 @@ del tools\jre.zip
 if not exist "%JAVA%" (echo Java tidak ditemukan setelah extract. & pause & exit /b 1)
 
 :run
-"%JAVA%" XossMapUpdater.java %*
+"%JAVA%" -jar XossMapUpdater.jar %*
 echo.
 pause

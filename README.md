@@ -39,5 +39,12 @@ Detail dan opsi tambahan ada di [`BACA-SAYA.txt`](BACA-SAYA.txt).
 - [Mapsforge map-writer](https://github.com/mapsforge/mapsforge)
 - Data OSM: [Geofabrik](https://download.geofabrik.de)
 
+## Build ulang dari source
+`XossMapUpdater.jar` adalah hasil compile `XossMapUpdater.java`:
+```
+javac --release 17 -d build XossMapUpdater.java
+jar cfe XossMapUpdater.jar XossMapUpdater -C build .
+```
+
 ## Lisensi
 MIT
