@@ -193,7 +193,7 @@ public class XossMapUpdater {
         });
         detak.setDaemon(true); detak.start();
         System.out.println("  Tahap: 1/5 baca titik -> 2/5 baca garis -> 3/5 baca relasi -> 4/5 saring & susun -> 5/5 tulis peta");
-        System.out.println("  Total biasanya 30-90 menit. Jangan tutup jendela ini.");
+        System.out.println("  Bisa makan beberapa jam di laptop. Jangan tutup jendela ini.");
         try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8));
              PrintWriter log = new PrintWriter(Files.newBufferedWriter(logFile, StandardCharsets.UTF_8))) {
             String line; boolean sudahBaca = false; boolean diskPenuh = false; long cetakAdd = 0;
@@ -211,6 +211,8 @@ public class XossMapUpdater {
                     tahap[0] = "4/5 saring area & susun data";
                     cetak(mulai, tahap[0] + " (banyak pakai disk sementara)");
                     terakhir[0] = System.currentTimeMillis();
+                } else if (msg.startsWith("Processing ") && !(msg.contains("Node") || msg.contains("Way") || msg.contains("Relation"))) {
+                    // pesan Osmosis lain (mis. "Processing completed") tidak perlu ditampilkan
                 } else if (msg.startsWith("Processing ")) {
                     String jenis = msg.contains("Relation") ? "3/5 baca relasi" : msg.contains("Way") ? "2/5 baca garis (jalan, sungai, area)"
                             : msg.contains("Node") ? "1/5 baca titik" : "Baca data";
@@ -280,10 +282,23 @@ public class XossMapUpdater {
                 "-Djava.util.logging.SimpleFormatter.format=%4$s: %5$s%6$s%n",
                 "-cp", cp.toString(),
                 "org.openstreetmap.osmosis.core.Osmosis",
-                "--rbf", "file=" + pbf, "workers=" + Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() - 1)),
+                // Jalur A: semua data kecuali bangunan, lalu buang titik yang tidak dipakai garis mana pun
+                // (bangunan = jutaan garis + ratusan juta titik yang tidak dipakai peta XOSS)
+                "--rbf", "file=" + pbf, "workers=" + workers(),
                 "--log-progress", "interval=15",
-                // Bangunan tidak dipakai peta XOSS tapi jumlahnya jutaan: buang sejak awal supaya tahap susun jauh lebih cepat
                 "--tag-filter", "reject-ways", "building=*",
+                "--used-node", "outPipe.0=jalan"));
+        // Jalur B: titik POI yang berdiri sendiri (puncak, terminal, dll) supaya tidak ikut terbuang
+        List<String> poiFilter = poiFilter(h);
+        if (!poiFilter.isEmpty()) {
+            c.addAll(List.of("--rbf", "file=" + pbf, "workers=" + workers(), "--tag-filter", "accept-nodes"));
+            c.addAll(poiFilter);
+            c.addAll(List.of("--tag-filter", "reject-ways", "--tag-filter", "reject-relations", "outPipe.0=poi",
+                    "--merge", "inPipe.0=jalan", "inPipe.1=poi"));
+        } else {
+            c.addAll(List.of("--buffer", "inPipe.0=jalan"));
+        }
+        c.addAll(List.of(
                 "--bounding-box", "top=" + h.maxLat(), "left=" + h.minLon(), "bottom=" + h.minLat(), "right=" + h.maxLon(),
                 "completeWays=yes", "completeRelations=yes",
                 "--mapfile-writer", "file=" + out,
@@ -298,6 +313,20 @@ public class XossMapUpdater {
         if (h.lang != null && !h.lang.isEmpty()) c.add("preferred-languages=" + h.lang);
         if (h.startZoom >= 0) c.add("map-start-zoom=" + h.startZoom);
         return c;
+    }
+
+    static int workers() { return Math.max(1, Math.min(2, Runtime.getRuntime().availableProcessors() / 2)); }
+
+    /** Tag POI dari header peta asli, dikelompokkan per kunci: natural=peak amenity=bus_station,... */
+    static List<String> poiFilter(Header h) {
+        Map<String, List<String>> per = new LinkedHashMap<>();
+        for (String t : h.poiTags) {
+            int i = t.indexOf('='); if (i <= 0) continue;
+            per.computeIfAbsent(t.substring(0, i), k -> new ArrayList<>()).add(t.substring(i + 1));
+        }
+        List<String> r = new ArrayList<>();
+        per.forEach((k, v) -> r.add(k + "=" + String.join(",", v)));
+        return r;
     }
 
     // ---------- Data OSM ----------
