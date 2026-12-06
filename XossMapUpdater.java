@@ -157,6 +157,9 @@ public class XossMapUpdater {
             try {
                 Header n = Header.read(tmp);
                 if (!n.sameBbox(h)) throw new IOException("area berbeda");
+                // samakan urutan tag dengan peta asli (firmware XOSS kemungkinan memakai nomor urut tag)
+                String lewati = TagOrderFix.perbaiki(src, tmp);
+                if (lewati != null) System.out.println("  Urutan tag: " + lewati);
                 long a = Files.size(src), b = Files.size(tmp);
                 Files.move(tmp, out, StandardCopyOption.REPLACE_EXISTING);
                 System.out.printf("  [OK] %s  %s -> %s  (%.1f MB -> %.1f MB)%n", nama, h.tanggal(), n.tanggal(), a / 1e6, b / 1e6);

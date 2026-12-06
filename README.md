@@ -44,9 +44,9 @@ Detail dan opsi tambahan ada di [`BACA-SAYA.txt`](BACA-SAYA.txt).
 - Data OSM: [Geofabrik](https://download.geofabrik.de)
 
 ## Build ulang dari source
-`XossMapUpdater.jar` adalah hasil compile `XossMapUpdater.java` dan `MapPreview.java` (+ ikon di `icons/`):
+`XossMapUpdater.jar` adalah hasil compile `XossMapUpdater.java` `MapPreview.java`, dan `TagOrderFix.java` (+ ikon di `icons/`):
 ```
-javac --release 17 -d build XossMapUpdater.java MapPreview.java
+javac --release 17 -d build XossMapUpdater.java MapPreview.java TagOrderFix.java
 cp -r icons build/
 jar cfe XossMapUpdater.jar XossMapUpdater -C build .
 ```
