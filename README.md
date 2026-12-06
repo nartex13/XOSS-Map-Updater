@@ -15,7 +15,7 @@ Java, Osmosis, dan mapsforge-map-writer diunduh otomatis ke folder `tools\` (por
 1. Download repo ini (**Code → Download ZIP**), lalu extract.
 2. Colok XOSS ke PC, copy file `.map` dari alat ke folder `peta_asli\`.
 3. Double-click `XOSS-Map-Updater.bat`, klik **Mulai update** di jendela yang muncul, tunggu sampai **Selesai**. Menutup jendela saat proses berjalan akan meminta konfirmasi dulu.
-4. Klik **Preview peta** untuk melihat hasilnya dan membandingkan dengan peta asli (tombol **Bandingkan**).
+4. Klik **Preview peta** untuk melihat hasilnya dan membandingkan dengan peta asli (tombol **Bandingkan**). Tombol **Info peta** menampilkan metadata kedua peta berdampingan.
 5. Copy file dari folder `hasil\` ke XOSS, timpa file lama.
 6. Cek di alat. Kalau bermasalah, kembalikan file dari folder `backup\`.
 

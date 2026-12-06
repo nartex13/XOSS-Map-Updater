@@ -18,6 +18,8 @@ public class MapPreview {
     static class MapFile implements Closeable {
         final Path path; final RandomAccessFile raf;
         int minLatE6, minLonE6, maxLatE6, maxLonE6; long created; boolean debug;
+        int version, tileSize, startZoom = -1; long fileSize; String projection, lang, comment, createdBy;
+        double startLat = Double.NaN, startLon = Double.NaN; List<int[]> zoomIntervals = new ArrayList<>();
         String[] poiTags, wayTags;
         int baseZoom, minZoom, maxZoom; long subStart, subSize;
         int tileLeft, tileTop, tileRight, tileBottom;
@@ -28,21 +30,22 @@ public class MapPreview {
             Buf b = new Buf(h, 0, n);
             String magic = new String(h, 0, 20, StandardCharsets.US_ASCII);
             if (!magic.equals("mapsforge binary OSM")) throw new IOException("bukan file Mapsforge");
-            b.pos = 20; b.int32(); int ver = b.int32(); b.int64(); created = b.int64();
+            b.pos = 20; b.int32(); int ver = b.int32(); version = ver; fileSize = b.int64(); created = b.int64();
             if (ver != 3) throw new IOException("versi format " + ver + " belum didukung preview");
             minLatE6 = b.int32(); minLonE6 = b.int32(); maxLatE6 = b.int32(); maxLonE6 = b.int32();
-            b.int16(); b.str(); int flags = b.u8(); debug = (flags & 0x80) != 0;
-            if ((flags & 0x40) != 0) b.int64();
-            if ((flags & 0x20) != 0) b.u8();
-            if ((flags & 0x10) != 0) b.str();
-            if ((flags & 0x08) != 0) b.str();
-            if ((flags & 0x04) != 0) b.str();
+            tileSize = b.int16(); projection = b.str(); int flags = b.u8(); debug = (flags & 0x80) != 0;
+            if ((flags & 0x40) != 0) { startLat = b.int32() / 1e6; startLon = b.int32() / 1e6; }
+            if ((flags & 0x20) != 0) startZoom = b.u8();
+            if ((flags & 0x10) != 0) lang = b.str();
+            if ((flags & 0x08) != 0) comment = b.str();
+            if ((flags & 0x04) != 0) createdBy = b.str();
             poiTags = new String[b.int16()]; for (int i = 0; i < poiTags.length; i++) poiTags[i] = b.str();
             wayTags = new String[b.int16()]; for (int i = 0; i < wayTags.length; i++) wayTags[i] = b.str();
             int nz = b.u8();
             // preview memakai sub-file dengan rentang zoom paling detail
             for (int i = 0; i < nz; i++) {
                 int bz = b.u8(), mn = b.u8(), mx = b.u8(); long st = b.int64(), sz = b.int64();
+                zoomIntervals.add(new int[]{bz, mn, mx});
                 if (i == 0 || mx > maxZoom) { baseZoom = bz; minZoom = mn; maxZoom = mx; subStart = st; subSize = sz; }
             }
             tileLeft = lonToTileX(minLonE6 / 1e6, baseZoom); tileRight = lonToTileX(maxLonE6 / 1e6, baseZoom);
@@ -396,6 +399,91 @@ public class MapPreview {
         }
     }
 
+    // ================= Info / metadata peta =================
+    static final java.time.format.DateTimeFormatter TGL = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", new Locale("id"));
+    static String tgl(long ms) { return java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(ms), java.time.ZoneId.systemDefault()).format(TGL); }
+
+    static String[][] metadata(Path p) throws IOException {
+        try (MapFile m = new MapFile(p)) {
+            StringJoiner zi = new StringJoiner("; ");
+            for (int[] z : m.zoomIntervals) zi.add("dasar " + z[0] + ", tampil " + z[1] + "-" + z[2]);
+            long umur = java.time.Duration.between(java.time.Instant.ofEpochMilli(m.created), java.time.Instant.now()).toDays();
+            double lebarKm = (m.maxLonE6 - m.minLonE6) / 1e6 * 111.32 * Math.cos(Math.toRadians((m.minLatE6 + m.maxLatE6) / 2e6));
+            double tinggiKm = (m.maxLatE6 - m.minLatE6) / 1e6 * 110.57;
+            return new String[][]{
+                {"File", p.getParent().getFileName() + "\\" + p.getFileName()},
+                {"Tanggal peta dibuat", tgl(m.created) + "  (" + umur + " hari lalu)"},
+                {"Tanggal file di PC", tgl(Files.getLastModifiedTime(p).toMillis())},
+                {"Ukuran", String.format("%.1f MB", Files.size(p) / 1e6)},
+                {"Dibuat dengan", m.createdBy == null ? "-" : m.createdBy},
+                {"Format", "Mapsforge v" + m.version + ", proyeksi " + m.projection + ", tile " + m.tileSize + " px"},
+                {"Batas utara / selatan", String.format("%.4f\u00b0 / %.4f\u00b0", m.maxLatE6 / 1e6, m.minLatE6 / 1e6)},
+                {"Batas barat / timur", String.format("%.4f\u00b0 / %.4f\u00b0", m.minLonE6 / 1e6, m.maxLonE6 / 1e6)},
+                {"Luas cakupan", String.format("\u00b1 %,.0f x %,.0f km", lebarKm, tinggiKm)},
+                {"Level zoom", zi.toString()},
+                {"Jumlah tile data", String.format("%,d", (long) m.tilesWide() * (m.tileBottom - m.tileTop + 1))},
+                {"Jenis titik (POI)", m.poiTags.length + ": " + String.join(", ", m.poiTags)},
+                {"Jenis garis/area", m.wayTags.length + " jenis"},
+                {"Bahasa nama", m.lang == null ? "bawaan (nama lokal)" : m.lang},
+                {"Posisi awal", Double.isNaN(m.startLat) ? "-" : String.format("%.4f, %.4f", m.startLat, m.startLon) + (m.startZoom >= 0 ? " zoom " + m.startZoom : "")},
+                {"Komentar", m.comment == null ? "-" : m.comment},
+            };
+        }
+    }
+
+    /** Tabel metadata semua peta dengan nama file yang sama, berdampingan. */
+    static void tampilkanInfo(Component parent, List<Path> files, Path aktif) {
+        List<Path> kolom = new ArrayList<>();
+        for (Path p : files) if (p.getFileName().equals(aktif.getFileName())) kolom.add(p);
+        List<String[][]> data = new ArrayList<>();
+        List<Set<String>> wayTags = new ArrayList<>();
+        try {
+            for (Path p : kolom) {
+                data.add(metadata(p));
+                try (MapFile m = new MapFile(p)) { wayTags.add(new TreeSet<>(Arrays.asList(m.wayTags))); }
+            }
+        } catch (Exception ex) { JOptionPane.showMessageDialog(parent, "Gagal membaca metadata: " + ex.getMessage()); return; }
+        int rows = data.get(0).length;
+        String[] judul = new String[kolom.size() + 1]; judul[0] = "Keterangan";
+        for (int i = 0; i < kolom.size(); i++) judul[i + 1] = kolom.get(i).getParent().getFileName().toString().equals("hasil") ? "Hasil update" : "Peta asli";
+        Object[][] isi = new Object[rows][judul.length];
+        for (int r = 0; r < rows; r++) {
+            isi[r][0] = data.get(0)[r][0];
+            for (int c = 0; c < kolom.size(); c++) isi[r][c + 1] = data.get(c)[r][1];
+        }
+        JTable t = new JTable(isi, judul) { public boolean isCellEditable(int r, int c) { return false; } };
+        t.setRowHeight(22); t.getColumnModel().getColumn(0).setPreferredWidth(150);
+        for (int c = 1; c < judul.length; c++) t.getColumnModel().getColumn(c).setPreferredWidth(330);
+        // tandai baris yang berbeda
+        t.setDefaultRenderer(Object.class, new javax.swing.table.DefaultTableCellRenderer() {
+            public Component getTableCellRendererComponent(JTable tb, Object v, boolean sel, boolean foc, int r, int c) {
+                Component comp = super.getTableCellRendererComponent(tb, v, sel, foc, r, c);
+                boolean beda = false;
+                for (int k = 2; k < tb.getColumnCount(); k++) if (!Objects.equals(tb.getValueAt(r, 1), tb.getValueAt(r, k))) beda = true;
+                if (!sel) comp.setBackground(c > 0 && beda ? new Color(0xFFF4D6) : Color.WHITE);
+                if (comp instanceof JComponent) ((JComponent) comp).setToolTipText(v == null ? null : v.toString());
+                return comp;
+            }
+        });
+        StringBuilder catatan = new StringBuilder();
+        if (wayTags.size() >= 2) {
+            Set<String> a = new TreeSet<>(wayTags.get(0)), b = new TreeSet<>(wayTags.get(1));
+            Set<String> hanyaA = new TreeSet<>(a); hanyaA.removeAll(b);
+            Set<String> hanyaB = new TreeSet<>(b); hanyaB.removeAll(a);
+            if (hanyaA.isEmpty() && hanyaB.isEmpty()) catatan.append("Jenis garis/area sama persis di kedua peta.\n");
+            if (!hanyaA.isEmpty()) catatan.append("Hanya di ").append(judul[1]).append(": ").append(hanyaA).append("\n");
+            if (!hanyaB.isEmpty()) catatan.append("Hanya di ").append(judul[2]).append(": ").append(hanyaB).append("\n");
+        }
+        catatan.append("\nDaftar jenis garis/area (").append(wayTags.get(0).size()).append("):\n").append(String.join(", ", wayTags.get(0)));
+        JTextArea ta = new JTextArea(catatan.toString(), 6, 60); ta.setLineWrap(true); ta.setWrapStyleWord(true); ta.setEditable(false);
+        JPanel panel = new JPanel(new BorderLayout(0, 8));
+        JScrollPane sp = new JScrollPane(t); sp.setPreferredSize(new Dimension(160 + 330 * kolom.size(), rows * 22 + 28));
+        panel.add(sp, BorderLayout.CENTER);
+        panel.add(new JScrollPane(ta), BorderLayout.SOUTH);
+        if (kolom.size() > 1) panel.add(new JLabel("Baris berwarna kuning = berbeda antara peta asli dan hasil."), BorderLayout.NORTH);
+        JOptionPane.showMessageDialog(parent, panel, "Info peta " + aktif.getFileName(), JOptionPane.PLAIN_MESSAGE);
+    }
+
     /** Buka jendela preview. files: daftar peta yang bisa dipilih (peta_asli & hasil). */
     static void buka(Component parent, List<Path> files) {
         if (files.isEmpty()) {
@@ -410,6 +498,7 @@ public class MapPreview {
         for (Path p : files) pilih.addItem(p.getParent().getFileName() + "\\" + p.getFileName());
         JLabel ket = new JLabel();
         JButton tukar = new JButton("Bandingkan (asli <-> hasil)");
+        JButton infoBtn = new JButton("Info peta");
         JButton plus = new JButton("+"), minus = new JButton("-");
         JTextField cari = new JTextField("Jakarta", 10);
         JButton ke = new JButton("Pergi");
@@ -425,8 +514,8 @@ public class MapPreview {
             Path p = files.get(pilih.getSelectedIndex());
             try {
                 MapFile m = new MapFile(p);
-                ket.setText("  Data: " + java.time.LocalDate.ofInstant(java.time.Instant.ofEpochMilli(m.created), java.time.ZoneId.systemDefault())
-                        + "  |  " + String.format("%.1f MB", Files.size(p) / 1e6));
+                ket.setText("  " + (p.getParent().getFileName().toString().equals("hasil") ? "HASIL" : "ASLI") + "  |  Peta dibuat: " + tgl(m.created)
+                        + "  |  " + String.format("%.1f MB", Files.size(p) / 1e6) + "  ");
                 v.buka(m, v.map != null);
             } catch (Exception ex) { JOptionPane.showMessageDialog(f, "Tidak bisa membuka " + p.getFileName() + ":\n" + ex.getMessage()); }
         };
@@ -437,6 +526,7 @@ public class MapPreview {
                 if (k != i && files.get(k).getFileName().toString().equals(nama)) { pilih.setSelectedIndex(k); return; }
             JOptionPane.showMessageDialog(f, "Tidak ada pasangan " + nama + " di folder lain.");
         });
+        infoBtn.addActionListener(e -> tampilkanInfo(f, files, files.get(pilih.getSelectedIndex())));
         plus.addActionListener(e -> v.ubahZoom(1)); minus.addActionListener(e -> v.ubahZoom(-1));
         ActionListener pergi = e -> {
             double[] c = kota.get(cari.getText().trim().toLowerCase());
@@ -453,7 +543,7 @@ public class MapPreview {
         ke.addActionListener(pergi); cari.addActionListener(pergi);
 
         JPanel atas = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        atas.add(new JLabel("Peta:")); atas.add(pilih); atas.add(tukar); atas.add(minus); atas.add(plus);
+        atas.add(new JLabel("Peta:")); atas.add(pilih); atas.add(tukar); atas.add(infoBtn); atas.add(minus); atas.add(plus);
         atas.add(new JLabel("  Lokasi:")); atas.add(cari); atas.add(ke);
         JPanel bawah = new JPanel(new BorderLayout()); bawah.add(info, BorderLayout.WEST); bawah.add(ket, BorderLayout.EAST);
         f.add(atas, BorderLayout.NORTH); f.add(v, BorderLayout.CENTER); f.add(bawah, BorderLayout.SOUTH);

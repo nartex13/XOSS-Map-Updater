@@ -290,6 +290,11 @@ public class XossMapUpdater {
                 "bbox=" + h.minLat() + "," + h.minLon() + "," + h.maxLat() + "," + h.maxLon(),
                 "type=hd", "zoom-interval-conf=" + h.zoomConf(), "tag-conf-file=" + tagConf,
                 "threads=" + Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors()))));
+        // catat tanggal data OSM di metadata peta (tampil di "Info peta" > Komentar)
+        if (Files.exists(pbf)) {
+            String tglData = LocalDate.ofInstant(Files.getLastModifiedTime(pbf).toInstant(), ZoneId.systemDefault()).toString();
+            c.add("comment=Data OpenStreetMap per " + tglData + " (" + pbf.getFileName() + "), dibuat dengan XOSS Map Updater");
+        }
         if (h.lang != null && !h.lang.isEmpty()) c.add("preferred-languages=" + h.lang);
         if (h.startZoom >= 0) c.add("map-start-zoom=" + h.startZoom);
         return c;
