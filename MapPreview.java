@@ -202,8 +202,6 @@ public class MapPreview {
                 s.color = GRASS; s.area = true; s.order = 10; return s;
             case "leisure": case "landuse":
                 s.color = v.equals("park") || v.equals("nature_reserve") ? PARK : GRASS; s.area = true; s.order = 10; return s;
-            case "contour_ext": case "contour":
-                s.color = new Color(0xB07A4A); s.width = v.endsWith("major") ? 1.0f : v.endsWith("medium") ? 0.7f : 0.45f; s.order = 15; return s;
             default: s.color = new Color(0xCCCCCC); s.width = 0.8f; s.order = 40; return s;
         }
     }
@@ -287,19 +285,6 @@ public class MapPreview {
                 terpakai.add(r); sudah.add(wy.name);
                 outlineText(g, wy.name, (int) x - tw / 2, (int) y);
             }
-            if (zoom >= 14)
-                for (Object[] it : items) {
-                    Way wy = (Way) it[1]; Style s = (Style) it[0];
-                    if (s.order != 15 || wy.name == null || s.width < 0.7f) continue;
-                    double[] c = wy.coords.get(0); int mid = (c.length / 2) & ~1;
-                    double x = px(c[mid + 1], scale) - ox, y = py(c[mid], scale) - oy;
-                    String lbl = wy.name + " m"; int tw = fm.stringWidth(lbl);
-                    Rectangle r = new Rectangle((int) x - tw / 2 - 2, (int) y - 11, tw + 4, 14);
-                    if (r.x < 0 || r.y < 0 || r.x + r.width > w || r.y + r.height > h || bentrok(terpakai, r)) continue;
-                    terpakai.add(r);
-                    g.setColor(new Color(255, 255, 255, 200)); g.fill(r);
-                    g.setColor(new Color(0x8B5A2B)); g.drawString(lbl, (int) x - tw / 2, (int) y);
-                }
             if (zoom >= 14)
                 for (Tile t : tiles)
                     for (Poi p : t.pois) {
@@ -460,7 +445,7 @@ public class MapPreview {
         } catch (Exception ex) { JOptionPane.showMessageDialog(parent, "Gagal membaca metadata: " + ex.getMessage()); return; }
         int rows = data.get(0).length;
         String[] judul = new String[kolom.size() + 1]; judul[0] = "Keterangan";
-        for (int i = 0; i < kolom.size(); i++) { String dn = kolom.get(i).getParent().getFileName().toString(); judul[i + 1] = dn.equals("hasil") ? "Hasil update" : dn.equals("hasil-kontur") ? "Hasil + kontur" : "Peta asli"; }
+        for (int i = 0; i < kolom.size(); i++) judul[i + 1] = kolom.get(i).getParent().getFileName().toString().equals("hasil") ? "Hasil update" : "Peta asli";
         Object[][] isi = new Object[rows][judul.length];
         for (int r = 0; r < rows; r++) {
             isi[r][0] = data.get(0)[r][0];
@@ -481,14 +466,13 @@ public class MapPreview {
             }
         });
         StringBuilder catatan = new StringBuilder();
-        for (int k = 1; k < wayTags.size(); k++) {
-            Set<String> a = wayTags.get(0), b = wayTags.get(k);
+        if (wayTags.size() >= 2) {
+            Set<String> a = new TreeSet<>(wayTags.get(0)), b = new TreeSet<>(wayTags.get(1));
             Set<String> hanyaA = new TreeSet<>(a); hanyaA.removeAll(b);
             Set<String> hanyaB = new TreeSet<>(b); hanyaB.removeAll(a);
-            String nm = judul[k + 1];
-            if (hanyaA.isEmpty() && hanyaB.isEmpty()) catatan.append(nm).append(": jenis garis/area sama persis dengan ").append(judul[1]).append(".\n");
-            if (!hanyaA.isEmpty()) catatan.append(nm).append(": tidak ada ").append(hanyaA).append("\n");
-            if (!hanyaB.isEmpty()) catatan.append(nm).append(": tambahan ").append(hanyaB).append("\n");
+            if (hanyaA.isEmpty() && hanyaB.isEmpty()) catatan.append("Jenis garis/area sama persis di kedua peta.\n");
+            if (!hanyaA.isEmpty()) catatan.append("Hanya di ").append(judul[1]).append(": ").append(hanyaA).append("\n");
+            if (!hanyaB.isEmpty()) catatan.append("Hanya di ").append(judul[2]).append(": ").append(hanyaB).append("\n");
         }
         catatan.append("\nDaftar jenis garis/area (").append(wayTags.get(0).size()).append("):\n").append(String.join(", ", wayTags.get(0)));
         JTextArea ta = new JTextArea(catatan.toString(), 6, 60); ta.setLineWrap(true); ta.setWrapStyleWord(true); ta.setEditable(false);
@@ -530,7 +514,7 @@ public class MapPreview {
             Path p = files.get(pilih.getSelectedIndex());
             try {
                 MapFile m = new MapFile(p);
-                ket.setText("  " + (p.getParent().getFileName().toString().equals("hasil") ? "HASIL" : p.getParent().getFileName().toString().equals("hasil-kontur") ? "HASIL+KONTUR" : "ASLI") + "  |  Peta dibuat: " + tgl(m.created)
+                ket.setText("  " + (p.getParent().getFileName().toString().equals("hasil") ? "HASIL" : "ASLI") + "  |  Peta dibuat: " + tgl(m.created)
                         + "  |  " + String.format("%.1f MB", Files.size(p) / 1e6) + "  ");
                 v.buka(m, v.map != null);
             } catch (Exception ex) { JOptionPane.showMessageDialog(f, "Tidak bisa membuka " + p.getFileName() + ":\n" + ex.getMessage()); }
@@ -538,10 +522,8 @@ public class MapPreview {
         pilih.addActionListener(e -> bukaPilihan.run());
         tukar.addActionListener(e -> {
             int i = pilih.getSelectedIndex(); String nama = files.get(i).getFileName().toString();
-            for (int j = 1; j < files.size(); j++) {   // berputar: asli -> hasil -> hasil-kontur -> asli
-                int k = (i + j) % files.size();
-                if (files.get(k).getFileName().toString().equals(nama)) { pilih.setSelectedIndex(k); return; }
-            }
+            for (int k = 0; k < files.size(); k++)
+                if (k != i && files.get(k).getFileName().toString().equals(nama)) { pilih.setSelectedIndex(k); return; }
             JOptionPane.showMessageDialog(f, "Tidak ada pasangan " + nama + " di folder lain.");
         });
         infoBtn.addActionListener(e -> tampilkanInfo(f, files, files.get(pilih.getSelectedIndex())));
