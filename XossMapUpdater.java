@@ -518,7 +518,7 @@ public class XossMapUpdater {
                 folderHasil.addActionListener(e -> bukaFolder("hasil"));
                 preview.addActionListener(e -> {
                     List<Path> peta = new ArrayList<>();
-                    for (String dir : new String[]{"peta_asli", "hasil"}) {
+                    for (String dir : new String[]{"peta_asli", "hasil", "hasil-kontur"}) {
                         try (DirectoryStream<Path> ds = Files.newDirectoryStream(Paths.get(dir).toAbsolutePath(), "*.map")) {
                             List<Path> l = new ArrayList<>(); ds.forEach(l::add); Collections.sort(l); peta.addAll(l);
                         } catch (IOException ignored) { }
