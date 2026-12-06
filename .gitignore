@@ -12,3 +12,6 @@ tmp/
 # peta asli XOSS milik pengguna (jangan di-upload)
 MAP XOSS ORI/
 *.fix
+hasil-kontur/
+*.hgt
+*.hgt.gz
